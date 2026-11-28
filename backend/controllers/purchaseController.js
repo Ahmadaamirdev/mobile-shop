@@ -5,7 +5,7 @@ const LedgerEntry = require('../models/LedgerEntry');
 const { uploadCompressedImage } = require('../config/cloudinary');
 const { logStockMovement } = require('./recordController');
 const { recomputePartyLedger } = require('./ledgerController');
-const { escapeRegex, parsePositiveIntQty, parseNonNegativePrice } = require('../utils/validators');
+const { escapeRegex, parsePositiveIntQty, parseNonNegativePrice, normalizeStatus } = require('../utils/validators');
 
 // @desc    Upload & compress single ID card image to Cloudinary
 // @route   POST /api/purchases/upload-id
@@ -140,11 +140,13 @@ exports.createPurchase = async (req, res, next) => {
       });
     }
 
+    const normalizedStatus = normalizeStatus(status, category);
+
     // Create Purchase Record
     const purchase = await Purchase.create({
       category,
       condition: condition === 'Used' ? 'Used' : 'New',
-      status: ['PTA', 'JV', 'Non-PTA', 'CPID'].includes(status) ? status : 'PTA',
+      status: normalizedStatus,
       companyName: companyName ? companyName.trim() : '',
       modelName: cleanModelName,
       quantity: purchaseQty,
@@ -179,7 +181,7 @@ exports.createPurchase = async (req, res, next) => {
       inventoryItem.quantity += purchaseQty;
       inventoryItem.price = unitPurchasePrice; // sync unit price
       if (companyName) inventoryItem.companyName = companyName.trim();
-      if (['PTA', 'JV', 'Non-PTA', 'CPID'].includes(status)) inventoryItem.status = status;
+      if (status !== undefined) inventoryItem.status = normalizedStatus;
       
       // Append IMEIs if not already present
       imeisToAdd.forEach((im) => {
@@ -193,7 +195,7 @@ exports.createPurchase = async (req, res, next) => {
       inventoryItem = await Inventory.create({
         category,
         condition: condition === 'Used' ? 'Used' : 'New',
-        status: ['PTA', 'JV', 'Non-PTA', 'CPID'].includes(status) ? status : 'PTA',
+        status: normalizedStatus,
         companyName: companyName ? companyName.trim() : '',
         modelName: cleanModelName,
         quantity: purchaseQty,
@@ -207,7 +209,7 @@ exports.createPurchase = async (req, res, next) => {
       direction: 'IN',
       category,
       condition: condition === 'Used' ? 'Used' : 'New',
-      status: ['PTA', 'JV', 'Non-PTA', 'CPID'].includes(status) ? status : 'PTA',
+      status: normalizedStatus,
       companyName: companyName ? companyName.trim() : '',
       modelName: cleanModelName,
       imei1: imei1 ? imei1.trim() : '',
@@ -253,7 +255,7 @@ exports.createPurchase = async (req, res, next) => {
           entryType: 'PURCHASE',
           category,
           condition: condition === 'Used' ? 'Used' : 'New',
-          status: ['PTA', 'JV', 'Non-PTA', 'CPID'].includes(status) ? status : 'PTA',
+          status: normalizedStatus,
           companyName: companyName ? companyName.trim() : '',
           modelName: cleanModelName,
           quantity: purchaseQty,

@@ -1,7 +1,7 @@
 const Inventory = require('../models/Inventory');
 const Purchase = require('../models/Purchase');
 const { logStockMovement } = require('./recordController');
-const { escapeRegex, parsePositiveIntQty, parseNonNegativePrice } = require('../utils/validators');
+const { escapeRegex, parsePositiveIntQty, parseNonNegativePrice, normalizeStatus } = require('../utils/validators');
 
 // @desc    Get inventory items with optional search & category filter
 // @route   GET /api/inventory
@@ -244,9 +244,10 @@ exports.updateInventoryItem = async (req, res, next) => {
 
     const prevQty = Number(item.quantity) || 0;
 
+    const targetCat = category || item.category;
     if (category) item.category = category;
     if (condition) item.condition = condition;
-    if (['PTA', 'JV', 'Non-PTA', 'CPID'].includes(status)) item.status = status;
+    if (status !== undefined) item.status = normalizeStatus(status, targetCat);
     if (modelName !== undefined) {
       const cleanedModel = modelName.trim();
       if (!cleanedModel && (item.category || category) !== 'Accessory') {

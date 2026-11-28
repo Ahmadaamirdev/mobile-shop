@@ -3,7 +3,7 @@ const LedgerEntry = require('../models/LedgerEntry');
 const Purchase = require('../models/Purchase');
 const Inventory = require('../models/Inventory');
 const { logStockMovement } = require('./recordController');
-const { escapeRegex, parsePositiveIntQty, parseNonNegativePrice } = require('../utils/validators');
+const { escapeRegex, parsePositiveIntQty, parseNonNegativePrice, normalizeStatus } = require('../utils/validators');
 
 // Recompute running balances and supplier summary totals from chronological entries
 const recomputePartyLedger = async (partyId) => {
@@ -202,7 +202,7 @@ exports.getPartyStatement = async (req, res, next) => {
             key,
             category: entry.category || 'Mobile',
             condition: cond,
-            status: entry.status || 'PTA',
+            status: normalizeStatus(entry.status, entry.category || 'Mobile'),
             companyName: entry.companyName || '',
             modelName: mName,
             purchasedQty: qty,
@@ -349,7 +349,7 @@ exports.addPartyEntry = async (req, res, next) => {
     // Item-based Supplier transactions: PURCHASE or RETURN
     const validCat = ['Mobile', 'Tablet', 'Accessory'].includes(category) ? category : 'Mobile';
     const validCond = condition === 'Used' ? 'Used' : 'New';
-    const validStatus = ['PTA', 'JV', 'Non-PTA', 'CPID'].includes(status) ? status : 'PTA';
+    const validStatus = normalizeStatus(status, validCat);
     const cleanModelName = modelName && modelName.trim() ? modelName.trim() : (validCat === 'Accessory' ? 'Accessory' : '');
 
     if (!cleanModelName) {

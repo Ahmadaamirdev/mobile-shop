@@ -2,6 +2,7 @@ const StockRecord = require('../models/StockRecord');
 const Purchase = require('../models/Purchase');
 const Sale = require('../models/Sale');
 const Inventory = require('../models/Inventory');
+const { escapeRegex, normalizeStatus } = require('../utils/validators');
 
 const toDateKey = (dateInput, tzOffsetMin = -300) => {
   const d = dateInput ? new Date(dateInput) : new Date();
@@ -74,7 +75,7 @@ const syncMissingHistoricalRecords = async () => {
           direction: 'IN',
           category: p.category || 'Mobile',
           condition: p.condition || 'New',
-          status: p.status || 'PTA',
+          status: normalizeStatus(p.status, p.category || 'Mobile'),
           companyName: p.companyName || '',
           modelName: p.modelName || 'Accessory',
           imei1: p.imei1 || '',
@@ -120,7 +121,7 @@ const syncMissingHistoricalRecords = async () => {
             direction: 'OUT',
             category: it.category || s.category || 'Mobile',
             condition: it.condition || s.condition || 'New',
-            status: it.status || s.status || 'PTA',
+            status: normalizeStatus(it.status || s.status, it.category || s.category || 'Mobile'),
             companyName: '',
             modelName: it.modelName || s.modelName || 'Accessory',
             imei1: it.imei1 || '',

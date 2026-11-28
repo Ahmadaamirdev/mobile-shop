@@ -25,8 +25,20 @@ const parseNonNegativePrice = (val, { allowEmpty = false, defaultVal = 0, max = 
   return num;
 };
 
+const VALID_DEVICE_STATUSES = ['PTA', 'JV', 'Non-PTA', 'CPID'];
+
+const normalizeStatus = (status, category = 'Mobile') => {
+  if (category === 'Accessory') {
+    if (!status || !String(status).trim()) return '';
+    return VALID_DEVICE_STATUSES.includes(status) ? status : '';
+  }
+  return VALID_DEVICE_STATUSES.includes(status) ? status : 'PTA';
+};
+
 module.exports = {
   escapeRegex,
   parsePositiveIntQty,
   parseNonNegativePrice,
+  VALID_DEVICE_STATUSES,
+  normalizeStatus,
 };

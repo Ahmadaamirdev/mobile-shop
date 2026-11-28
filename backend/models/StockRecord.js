@@ -24,8 +24,8 @@ const stockRecordSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['PTA', 'JV', 'Non-PTA', 'CPID'],
-      default: 'PTA',
+      enum: ['PTA', 'JV', 'Non-PTA', 'CPID', ''],
+      default: function () { return this.category === 'Accessory' ? '' : 'PTA'; },
     },
     companyName: {
       type: String,

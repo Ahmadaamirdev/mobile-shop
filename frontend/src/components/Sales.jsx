@@ -89,7 +89,11 @@ const Sales = ({ isActive, onSaleSuccess, setAlert }) => {
   const handleDeviceChange = (index, field, value) => {
     setFormData((prev) => {
       const updated = [...prev.items];
-      updated[index] = { ...updated[index], [field]: value };
+      const nextItem = { ...updated[index], [field]: value };
+      if (field === 'category') {
+        nextItem.status = value === 'Accessory' ? '' : (nextItem.status || 'PTA');
+      }
+      updated[index] = nextItem;
       return { ...prev, items: updated };
     });
   };
@@ -105,7 +109,7 @@ const Sales = ({ isActive, onSaleSuccess, setAlert }) => {
         ...updated[index],
         category: item.category || 'Mobile',
         condition: item.condition || 'New',
-        status: item.status || 'PTA',
+        status: item.status !== undefined ? item.status : (item.category === 'Accessory' ? '' : 'PTA'),
         modelName: item.modelName,
         price: item.price || '',
         imei1: item.imeis && item.imeis.length > 0 ? item.imeis[0] : '',
@@ -559,9 +563,12 @@ const Sales = ({ isActive, onSaleSuccess, setAlert }) => {
                     <div className="form-field">
                       <label>Status {dev.category !== 'Accessory' ? '*' : '(Optional)'}</label>
                       <select
-                        value={dev.status || 'PTA'}
+                        value={dev.status ?? (dev.category === 'Accessory' ? '' : 'PTA')}
                         onChange={(e) => handleDeviceChange(index, 'status', e.target.value)}
                       >
+                        {dev.category === 'Accessory' && (
+                          <option value="">None / N/A (Optional)</option>
+                        )}
                         <option value="PTA">PTA</option>
                         <option value="JV">JV</option>
                         <option value="Non-PTA">Non-PTA</option>
@@ -916,7 +923,9 @@ const Sales = ({ isActive, onSaleSuccess, setAlert }) => {
                     </div>
                     <div className="expanded-info-row">
                       <span className="expanded-info-label">Status:</span>
-                      <span className="expanded-info-val">{d.status || detailItem.status || 'PTA'}</span>
+                      <span className="expanded-info-val">
+                        {(d.status ?? detailItem.status) || ((d.category || detailItem.category) === 'Accessory' ? '—' : 'PTA')}
+                      </span>
                     </div>
                     <div className="expanded-info-row">
                       <span className="expanded-info-label">IMEI 1:</span>

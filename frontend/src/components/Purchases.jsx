@@ -639,7 +639,14 @@ const Purchases = ({ isActive, onPurchaseSuccess, setAlert }) => {
                 <label>Category *</label>
                 <select
                   value={formData.category}
-                  onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                  onChange={(e) => {
+                    const nextCat = e.target.value;
+                    setFormData({
+                      ...formData,
+                      category: nextCat,
+                      status: nextCat === 'Accessory' ? '' : (formData.status || 'PTA'),
+                    });
+                  }}
                 >
                   <option value="Mobile">Mobile</option>
                   <option value="Tablet">Tablet</option>
@@ -664,6 +671,9 @@ const Purchases = ({ isActive, onPurchaseSuccess, setAlert }) => {
                   value={formData.status}
                   onChange={(e) => setFormData({ ...formData, status: e.target.value })}
                 >
+                  {formData.category === 'Accessory' && (
+                    <option value="">None / N/A (Optional)</option>
+                  )}
                   <option value="PTA">PTA</option>
                   <option value="JV">JV</option>
                   <option value="Non-PTA">Non-PTA</option>
@@ -1115,7 +1125,9 @@ const Purchases = ({ isActive, onPurchaseSuccess, setAlert }) => {
               </div>
               <div className="expanded-info-row">
                 <span className="expanded-info-label">Status:</span>
-                <span className="expanded-info-val">{detailItem.status || 'PTA'}</span>
+                <span className="expanded-info-val">
+                  {detailItem.status || (detailItem.category === 'Accessory' ? '—' : 'PTA')}
+                </span>
               </div>
               <div className="expanded-info-row">
                 <span className="expanded-info-label">Quantity:</span>

@@ -518,7 +518,7 @@ const Ledger = ({ isActive, setAlert }) => {
                       No purchased items found for this supplier yet.
                     </div>
                   ) : (
-                    <div className="return-items-grid">
+                    <div className="return-picker-list">
                       {returnableItems.map((item) => {
                         const isSelected = selectedReturnKey === item.key;
                         const isDisabled = item.maxReturnableQty <= 0;
@@ -528,30 +528,32 @@ const Ledger = ({ isActive, setAlert }) => {
                             type="button"
                             disabled={isDisabled}
                             onClick={() => selectReturnProduct(item)}
-                            className={`return-item-card ${isSelected ? 'selected' : ''} ${isDisabled ? 'disabled' : ''}`}
+                            className={`return-item-row ${isSelected ? 'selected' : ''} ${isDisabled ? 'disabled' : ''}`}
                           >
-                            <div className="return-item-top">
-                              <div>
-                                <div className="return-item-title">{item.modelName}</div>
-                                <div className="return-item-sub">
+                            <div className="return-row-main">
+                              <span className={`return-row-radio ${isSelected ? 'checked' : ''}`} aria-hidden="true" />
+                              <div className="return-row-info">
+                                <span className="return-row-title">{item.modelName}</span>
+                                <span className="return-row-sub">
                                   {[item.companyName, item.category, item.condition, item.status]
                                     .filter(Boolean)
                                     .join(' • ')}
-                                </div>
+                                </span>
                               </div>
+                            </div>
+
+                            <div className="return-row-meta">
+                              <span className="return-row-counts">
+                                Bought <strong>{item.purchasedQty}</strong> · Ret <strong>{item.returnedQty}</strong> · Stock <strong>{item.liveStockQty}</strong>
+                              </span>
+                              <span className="return-row-price">{formatCurrency(item.unitPrice)}</span>
                               <span
                                 className={`cell-badge ${
                                   isDisabled ? 'badge-gray' : isSelected ? 'badge-warning' : 'badge-success'
                                 }`}
                               >
-                                {isDisabled ? 'Unavailable' : `${item.maxReturnableQty} Returnable`}
+                                {isDisabled ? 'Unavailable' : `${item.maxReturnableQty} Left`}
                               </span>
-                            </div>
-                            <div className="return-item-stats">
-                              <span>Purchased: <strong>{item.purchasedQty}</strong></span>
-                              <span>Returned: <strong>{item.returnedQty}</strong></span>
-                              <span>In Stock: <strong>{item.liveStockQty}</strong></span>
-                              <span>Unit: <strong>{formatCurrency(item.unitPrice)}</strong></span>
                             </div>
                           </button>
                         );
@@ -568,7 +570,14 @@ const Ledger = ({ isActive, setAlert }) => {
                       <label>Category *</label>
                       <select
                         value={entryForm.category}
-                        onChange={(e) => setEntryForm({ ...entryForm, category: e.target.value })}
+                        onChange={(e) => {
+                          const nextCat = e.target.value;
+                          setEntryForm({
+                            ...entryForm,
+                            category: nextCat,
+                            status: nextCat === 'Accessory' ? '' : (entryForm.status || 'PTA'),
+                          });
+                        }}
                       >
                         <option value="Mobile">Mobile</option>
                         <option value="Tablet">Tablet</option>
@@ -588,11 +597,14 @@ const Ledger = ({ isActive, setAlert }) => {
                     </div>
 
                     <div className="form-field">
-                      <label>Status</label>
+                      <label>Status {entryForm.category !== 'Accessory' ? '*' : '(Optional)'}</label>
                       <select
                         value={entryForm.status}
                         onChange={(e) => setEntryForm({ ...entryForm, status: e.target.value })}
                       >
+                        {entryForm.category === 'Accessory' && (
+                          <option value="">None / N/A (Optional)</option>
+                        )}
                         <option value="PTA">PTA</option>
                         <option value="JV">JV</option>
                         <option value="Non-PTA">Non-PTA</option>

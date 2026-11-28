@@ -2,7 +2,7 @@ const Sale = require('../models/Sale');
 const Inventory = require('../models/Inventory');
 const Invoice = require('../models/Invoice');
 const { logStockMovement } = require('./recordController');
-const { escapeRegex, parsePositiveIntQty, parseNonNegativePrice } = require('../utils/validators');
+const { escapeRegex, parsePositiveIntQty, parseNonNegativePrice, normalizeStatus } = require('../utils/validators');
 
 // @desc    Record a new sale (single or multiple devices), check inventory, and auto-subtract stock
 // @route   POST /api/sales
@@ -128,7 +128,7 @@ exports.createSale = async (req, res, next) => {
           saleItem: {
             category: 'Accessory',
             condition: itCondition || 'New',
-            status: ['PTA', 'JV', 'Non-PTA', 'CPID'].includes(it.status) ? it.status : 'PTA',
+            status: normalizeStatus(it.status, 'Accessory'),
             modelName: 'Accessory',
             imei1: cleanImei1 || undefined,
             imei2: cleanImei2 || undefined,
@@ -173,9 +173,10 @@ exports.createSale = async (req, res, next) => {
         saleItem: {
           category: inventoryItem.category || itCategory,
           condition: itCondition || inventoryItem.condition || 'New',
-          status: ['PTA', 'JV', 'Non-PTA', 'CPID'].includes(it.status)
-            ? it.status
-            : (inventoryItem.status || 'PTA'),
+          status: normalizeStatus(
+            it.status !== undefined ? it.status : inventoryItem.status,
+            inventoryItem.category || itCategory
+          ),
           modelName: inventoryItem.modelName,
           imei1: cleanImei1 || undefined,
           imei2: cleanImei2 || undefined,
