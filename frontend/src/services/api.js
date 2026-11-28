@@ -19,6 +19,11 @@ api.interceptors.request.use((config) => {
 // Auth endpoints
 export const loginUser = (credentials) => api.post('/auth/login', credentials);
 export const verifyAuth = () => api.get('/auth/verify');
+export const forgotPassword = (data) => api.post('/auth/forgot-password', data);
+export const resetPasswordWithOtp = (data) => api.post('/auth/reset-password', data);
+export const updateAccountSettings = (data) => api.put('/auth/account', data);
+export const sendChangePasswordOtp = () => api.post('/auth/send-change-otp');
+export const changePassword = (data) => api.post('/auth/change-password', data);
 export const logoutUser = () => {
   localStorage.removeItem('unity_auth_token');
   localStorage.removeItem('unity_auth_user');
@@ -187,7 +192,13 @@ api.interceptors.response.use(
     const config = error.config;
     if (!config) return Promise.reject(error);
 
-    if (error.response?.status === 401 && !config.url?.includes('/auth/login')) {
+    const reqUrl = config.url || '';
+    if (
+      error.response?.status === 401 &&
+      !reqUrl.includes('/auth/login') &&
+      !reqUrl.includes('/auth/forgot-password') &&
+      !reqUrl.includes('/auth/reset-password')
+    ) {
       logoutUser();
       window.dispatchEvent(new Event('unity-auth-expired'));
       return Promise.reject(error);

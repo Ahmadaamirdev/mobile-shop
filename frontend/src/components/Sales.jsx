@@ -429,16 +429,6 @@ const Sales = ({ isActive, onSaleSuccess, setAlert }) => {
                 />
                 {formErrors.customerNumber && <span className="form-field-error">{formErrors.customerNumber}</span>}
               </div>
-
-              <div className="form-field">
-                <label>Total Sale Amount (PKR)</label>
-                <input
-                  type="text"
-                  readOnly
-                  value={`PKR ${calculateSaleTotal().toLocaleString()}`}
-                  style={{ background: '#f8fafc', fontWeight: 700, color: '#059669' }}
-                />
-              </div>
             </div>
 
             {/* Multiple Devices Section */}
@@ -640,6 +630,27 @@ const Sales = ({ isActive, onSaleSuccess, setAlert }) => {
               >
                 <Plus size={15} /> Add Another Device
               </button>
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '12px',
+                padding: '12px 14px',
+                marginTop: '14px',
+                borderRadius: '10px',
+                background: '#f8fafc',
+                border: '1px solid var(--border-card)',
+              }}
+            >
+              <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                Total Sale Amount (PKR)
+              </span>
+              <span style={{ fontSize: '16px', fontWeight: 800, color: '#059669', fontVariantNumeric: 'tabular-nums' }}>
+                PKR {calculateSaleTotal().toLocaleString()}
+              </span>
             </div>
 
             <div className="card-form-actions">

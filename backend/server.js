@@ -72,11 +72,11 @@ app.get(['/api', '/'], (req, res, next) => {
   });
 });
 
+// Ensure database pool is active before auth & API routes (serverless compatibility)
+app.use(['/api/auth', '/auth', '/api', '/purchases', '/inventory', '/sales', '/invoices', '/dashboard', '/records', '/ledger'], ensureDBConnected);
+
 // Public Auth Routes
 app.use(['/api/auth', '/auth'], require('./routes/authRoutes'));
-
-// Middleware: Ensure database pool is active before running CRUD operations
-app.use(['/api', '/purchases', '/inventory', '/sales', '/invoices', '/dashboard', '/records', '/ledger'], ensureDBConnected);
 
 // Middleware: Require valid session token for all inventory/sales/purchases/invoice/dashboard/records/ledger routes
 app.use(['/api/purchases', '/purchases'], requireAuth);

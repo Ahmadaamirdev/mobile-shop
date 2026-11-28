@@ -1,7 +1,7 @@
 import React from 'react';
-import { LayoutDashboard, ShoppingBag, Tag, Package, FileText, BookOpen, X, LogOut } from 'lucide-react';
+import { LayoutDashboard, ShoppingBag, Tag, Package, FileText, BookOpen, X, LogOut, ShieldCheck } from 'lucide-react';
 
-const Sidebar = ({ activeTab, setActiveTab, isOpen, setIsOpen, onLogout }) => {
+const Sidebar = ({ activeTab, setActiveTab, isOpen, setIsOpen, onLogout, onOpenAccount, currentUser }) => {
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'purchases', label: 'Purchases', icon: ShoppingBag },
@@ -68,6 +68,19 @@ const Sidebar = ({ activeTab, setActiveTab, isOpen, setIsOpen, onLogout }) => {
           {/* Sidebar Footer */}
           {onLogout && (
             <div className="sidebar-footer">
+              {onOpenAccount && (
+                <button
+                  type="button"
+                  className="sidebar-account-btn"
+                  onClick={() => {
+                    onOpenAccount();
+                    if (setIsOpen) setIsOpen(false);
+                  }}
+                >
+                  <ShieldCheck size={15} />
+                  <span>Account ({currentUser?.username || 'admin'})</span>
+                </button>
+              )}
               <button
                 type="button"
                 className="sidebar-logout-btn"

@@ -9,6 +9,7 @@ import Inventory from './components/Inventory';
 import Ledger from './components/Ledger';
 import Invoice from './components/Invoice';
 import Login from './components/Login';
+import AccountModal from './components/AccountModal';
 import { verifyAuth, logoutUser } from './services/api';
 import { CheckCircle2, AlertCircle, X, RefreshCw } from 'lucide-react';
 
@@ -42,6 +43,14 @@ class ErrorBoundary extends Component {
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(true);
+  const [currentUser, setCurrentUser] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('unity_auth_user') || 'null');
+    } catch {
+      return null;
+    }
+  });
+  const [showAccountModal, setShowAccountModal] = useState(false);
   const [activeTab, setActiveTab] = useState('dashboard');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [selectedSaleForInvoice, setSelectedSaleForInvoice] = useState(null);
@@ -56,10 +65,15 @@ function App() {
         return;
       }
       try {
-        await verifyAuth();
+        const res = await verifyAuth();
+        if (res.data?.user) {
+          setCurrentUser(res.data.user);
+          localStorage.setItem('unity_auth_user', JSON.stringify(res.data.user));
+        }
         setIsAuthenticated(true);
       } catch {
         logoutUser();
+        setCurrentUser(null);
         setIsAuthenticated(false);
       } finally {
         setCheckingAuth(false);
@@ -113,7 +127,14 @@ function App() {
   }
 
   if (!isAuthenticated) {
-    return <Login onLoginSuccess={() => setIsAuthenticated(true)} />;
+    return (
+      <Login
+        onLoginSuccess={(user) => {
+          if (user) setCurrentUser(user);
+          setIsAuthenticated(true);
+        }}
+      />
+    );
   }
 
   return (
@@ -125,6 +146,8 @@ function App() {
         isOpen={isSidebarOpen}
         setIsOpen={setIsSidebarOpen}
         onLogout={handleLogout}
+        currentUser={currentUser}
+        onOpenAccount={() => setShowAccountModal(true)}
       />
 
       {/* Main Content Area */}
@@ -201,6 +224,14 @@ function App() {
         <MobileBottomNav
           activeTab={activeTab}
           setActiveTab={setActiveTab}
+        />
+
+        <AccountModal
+          isOpen={showAccountModal}
+          onClose={() => setShowAccountModal(false)}
+          user={currentUser}
+          onAccountUpdated={(updatedUser) => setCurrentUser(updatedUser)}
+          setAlert={setAlert}
         />
       </div>
     </div>
