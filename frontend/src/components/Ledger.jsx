@@ -982,7 +982,7 @@ const Ledger = ({ isActive, setAlert }) => {
                 <button
                   key={s.id}
                   type="button"
-                  className={`filter-pill ${statusFilter === s.id ? 'active' : ''}`}
+                  className={`filter-pill ${statusFilter === s.id ? 'active' : 'inactive'}`}
                   onClick={() => setStatusFilter(s.id)}
                 >
                   {s.label}
