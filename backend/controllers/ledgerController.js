@@ -174,11 +174,86 @@ exports.getPartyStatement = async (req, res, next) => {
       .sort({ occurredAt: -1, createdAt: -1 })
       .lean();
 
+    // Build organized list of purchased items from this supplier for Return Item selection
+    const itemMap = new Map();
+    const returnedQtyMap = new Map();
+
+    for (const entry of entries) {
+      const mName = (entry.modelName || '').trim();
+      if (!mName) continue;
+      const cond = entry.condition === 'Used' ? 'Used' : 'New';
+      const key = `${mName.toLowerCase()}__${cond}`;
+
+      if (entry.entryType === 'RETURN') {
+        returnedQtyMap.set(key, (returnedQtyMap.get(key) || 0) + (Number(entry.quantity) || 0));
+      } else if (entry.entryType === 'PURCHASE') {
+        const qty = Number(entry.quantity) || 0;
+        const total = Number(entry.totalAmount) || 0;
+        const existing = itemMap.get(key);
+        if (existing) {
+          existing.purchasedQty += qty;
+          existing.totalPurchasedAmount += total;
+          if (!existing.companyName && entry.companyName) existing.companyName = entry.companyName;
+          if (new Date(entry.occurredAt) > new Date(existing.lastPurchasedAt)) {
+            existing.lastPurchasedAt = entry.occurredAt;
+          }
+        } else {
+          itemMap.set(key, {
+            key,
+            category: entry.category || 'Mobile',
+            condition: cond,
+            status: entry.status || 'PTA',
+            companyName: entry.companyName || '',
+            modelName: mName,
+            purchasedQty: qty,
+            totalPurchasedAmount: total,
+            lastPurchasedAt: entry.occurredAt || entry.createdAt,
+          });
+        }
+      }
+    }
+
+    const invQueries = Array.from(itemMap.values()).map((it) => ({
+      modelName: { $regex: new RegExp(`^${escapeRegex(it.modelName)}$`, 'i') },
+      condition: it.condition,
+    }));
+
+    const liveInventoryDocs = invQueries.length > 0 ? await Inventory.find({ $or: invQueries }).lean() : [];
+    const liveStockMap = new Map();
+    for (const inv of liveInventoryDocs) {
+      const key = `${(inv.modelName || '').trim().toLowerCase()}__${inv.condition === 'Used' ? 'Used' : 'New'}`;
+      liveStockMap.set(key, (liveStockMap.get(key) || 0) + (Number(inv.quantity) || 0));
+    }
+
+    const returnableItems = Array.from(itemMap.values())
+      .map((it) => {
+        const returnedQty = returnedQtyMap.get(it.key) || 0;
+        const remainingPurchasedQty = Math.max(0, it.purchasedQty - returnedQty);
+        const liveStockQty = liveStockMap.get(it.key) || 0;
+        const maxReturnableQty =
+          it.category === 'Accessory'
+            ? remainingPurchasedQty
+            : Math.min(remainingPurchasedQty, liveStockQty);
+        const unitPrice =
+          it.purchasedQty > 0 ? Math.round((it.totalPurchasedAmount / it.purchasedQty) * 100) / 100 : 0;
+
+        return {
+          ...it,
+          returnedQty,
+          remainingPurchasedQty,
+          liveStockQty,
+          maxReturnableQty,
+          unitPrice,
+        };
+      })
+      .sort((a, b) => new Date(b.lastPurchasedAt) - new Date(a.lastPurchasedAt));
+
     return res.status(200).json({
       success: true,
       data: {
         party,
         entries,
+        returnableItems,
       },
     });
   } catch (error) {
@@ -321,6 +396,27 @@ exports.addPartyEntry = async (req, res, next) => {
     let balanceDelta = 0;
 
     if (entryType === 'PURCHASE') {
+      // Guard against accidental double-submit creating duplicate Purchase & Ledger entries within 10 seconds
+      const tenSecondsAgo = new Date(Date.now() - 10 * 1000);
+      const existingRecentEntry = await LedgerEntry.findOne({
+        partyId: party._id,
+        entryType: 'PURCHASE',
+        modelName: cleanModelName,
+        condition: validCond,
+        quantity: qty,
+        totalAmount: computedTotal,
+        paidAmount: parsedPaid,
+        createdAt: { $gte: tenSecondsAgo },
+      });
+      if (existingRecentEntry) {
+        return res.status(200).json({
+          success: true,
+          data: existingRecentEntry,
+          party,
+          message: 'Supplier purchase already recorded.',
+        });
+      }
+
       // Create synced Purchase record
       purchaseDoc = await Purchase.create({
         category: validCat,
@@ -382,6 +478,28 @@ exports.addPartyEntry = async (req, res, next) => {
 
       balanceDelta = computedTotal - parsedPaid;
     } else if (entryType === 'RETURN') {
+      // Verify this supplier has remaining purchased units of this item
+      const supplierEntries = await LedgerEntry.find({
+        partyId: party._id,
+        entryType: { $in: ['PURCHASE', 'RETURN'] },
+        modelName: { $regex: new RegExp(`^${escapeRegex(cleanModelName)}$`, 'i') },
+        condition: validCond,
+      }).lean();
+
+      let purchasedFromSupplier = 0;
+      let returnedToSupplier = 0;
+      for (const se of supplierEntries) {
+        if (se.entryType === 'PURCHASE') purchasedFromSupplier += Number(se.quantity) || 0;
+        if (se.entryType === 'RETURN') returnedToSupplier += Number(se.quantity) || 0;
+      }
+      const remainingFromSupplier = Math.max(0, purchasedFromSupplier - returnedToSupplier);
+      if (purchasedFromSupplier > 0 && qty > remainingFromSupplier) {
+        return res.status(400).json({
+          success: false,
+          message: `Cannot return ${qty}x "${cleanModelName}": only ${remainingFromSupplier} unit(s) remaining from purchases with ${party.name}.`,
+        });
+      }
+
       // Returning item(s) to Supplier -> verify & deduct from Inventory and deduct cost from payable balance
       inventoryItem = await Inventory.findOne({
         modelName: { $regex: new RegExp(`^${escapeRegex(cleanModelName)}$`, 'i') },

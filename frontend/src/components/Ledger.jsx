@@ -66,6 +66,8 @@ const Ledger = ({ isActive, setAlert }) => {
   // Selected Supplier Statement state
   const [selectedSupplier, setSelectedSupplier] = useState(null);
   const [entries, setEntries] = useState([]);
+  const [returnableItems, setReturnableItems] = useState([]);
+  const [selectedReturnKey, setSelectedReturnKey] = useState('');
   const [loadingStatement, setLoadingStatement] = useState(false);
 
   // Active transaction panel: null | 'PURCHASE' | 'PAYMENT' | 'RETURN'
@@ -123,6 +125,7 @@ const Ledger = ({ isActive, setAlert }) => {
         if (res.data?.data) {
           setSelectedSupplier(res.data.data.party);
           setEntries(res.data.data.entries || []);
+          setReturnableItems(res.data.data.returnableItems || []);
         }
       } catch (err) {
         if (setAlert) {
@@ -193,6 +196,8 @@ const Ledger = ({ isActive, setAlert }) => {
       if (selectedSupplier?._id === supplier._id) {
         setSelectedSupplier(null);
         setEntries([]);
+        setReturnableItems([]);
+        setSelectedReturnKey('');
       }
       fetchSuppliers(true);
     } catch (err) {
@@ -203,8 +208,61 @@ const Ledger = ({ isActive, setAlert }) => {
     }
   };
 
+  const selectedReturnItem = returnableItems.find((it) => it.key === selectedReturnKey) || null;
+
+  const selectReturnProduct = (item) => {
+    setSelectedReturnKey(item.key);
+    setEntryForm((prev) => ({
+      ...prev,
+      category: item.category || 'Tablet',
+      condition: item.condition || 'New',
+      status: item.status || 'PTA',
+      companyName: item.companyName || '',
+      modelName: item.modelName || '',
+      quantity: 1,
+      totalAmount: item.unitPrice > 0 ? String(Math.round(item.unitPrice)) : '',
+    }));
+  };
+
   const openActionForm = (actionType) => {
     setActiveAction(actionType);
+    if (actionType === 'RETURN') {
+      const firstAvailable = returnableItems.find((it) => it.maxReturnableQty > 0);
+      if (firstAvailable) {
+        setSelectedReturnKey(firstAvailable.key);
+        setEntryForm({
+          category: firstAvailable.category || 'Tablet',
+          condition: firstAvailable.condition || 'New',
+          status: firstAvailable.status || 'PTA',
+          companyName: firstAvailable.companyName || '',
+          modelName: firstAvailable.modelName || '',
+          quantity: 1,
+          totalAmount: firstAvailable.unitPrice > 0 ? String(Math.round(firstAvailable.unitPrice)) : '',
+          paidAmount: '',
+          paymentMethod: 'Cash',
+          note: '',
+          occurredAt: getLocalTodayStr(),
+        });
+      } else {
+        setSelectedReturnKey('');
+        setEntryForm({
+          category: 'Tablet',
+          condition: 'New',
+          status: 'PTA',
+          companyName: '',
+          modelName: '',
+          quantity: 1,
+          totalAmount: '',
+          paidAmount: '',
+          paymentMethod: 'Cash',
+          note: '',
+          occurredAt: getLocalTodayStr(),
+        });
+      }
+      return;
+    }
+
+    setSelectedReturnKey('');
     setEntryForm({
       category: 'Tablet',
       condition: 'New',
@@ -234,6 +292,21 @@ const Ledger = ({ isActive, setAlert }) => {
     if (activeAction === 'PURCHASE' && (isNaN(paid) || paid < 0 || paid > total)) {
       setAlert({ type: 'error', message: 'Paid amount must be between 0 and total purchase bill.' });
       return;
+    }
+
+    if (activeAction === 'RETURN') {
+      if (!selectedReturnItem) {
+        setAlert({ type: 'error', message: 'Please select a purchased product to return.' });
+        return;
+      }
+      const reqQty = Math.max(1, Number(entryForm.quantity) || 1);
+      if (reqQty > selectedReturnItem.maxReturnableQty) {
+        setAlert({
+          type: 'error',
+          message: `Cannot return ${reqQty}x "${selectedReturnItem.modelName}": only ${selectedReturnItem.maxReturnableQty} unit(s) returnable.`,
+        });
+        return;
+      }
     }
 
     setSubmittingEntry(true);
@@ -322,6 +395,9 @@ const Ledger = ({ isActive, setAlert }) => {
                 style={{ height: '36px', padding: '0 12px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                 onClick={() => {
                   setSelectedSupplier(null);
+                  setEntries([]);
+                  setReturnableItems([]);
+                  setSelectedReturnKey('');
                   setActiveAction(null);
                 }}
               >
@@ -428,8 +504,65 @@ const Ledger = ({ isActive, setAlert }) => {
             </div>
 
             <form onSubmit={handleSubmitEntry}>
+              {activeAction === 'RETURN' && (
+                <div style={{ marginBottom: '16px' }}>
+                  <div className="return-picker-header">
+                    <span>Select Purchased Product to Return</span>
+                    <span className="return-picker-sub">
+                      Showing items bought from {selectedSupplier.name}
+                    </span>
+                  </div>
+
+                  {returnableItems.length === 0 ? (
+                    <div className="empty-state" style={{ padding: '18px', border: '1px dashed var(--border-card)', borderRadius: '10px' }}>
+                      No purchased items found for this supplier yet.
+                    </div>
+                  ) : (
+                    <div className="return-items-grid">
+                      {returnableItems.map((item) => {
+                        const isSelected = selectedReturnKey === item.key;
+                        const isDisabled = item.maxReturnableQty <= 0;
+                        return (
+                          <button
+                            key={item.key}
+                            type="button"
+                            disabled={isDisabled}
+                            onClick={() => selectReturnProduct(item)}
+                            className={`return-item-card ${isSelected ? 'selected' : ''} ${isDisabled ? 'disabled' : ''}`}
+                          >
+                            <div className="return-item-top">
+                              <div>
+                                <div className="return-item-title">{item.modelName}</div>
+                                <div className="return-item-sub">
+                                  {[item.companyName, item.category, item.condition, item.status]
+                                    .filter(Boolean)
+                                    .join(' • ')}
+                                </div>
+                              </div>
+                              <span
+                                className={`cell-badge ${
+                                  isDisabled ? 'badge-gray' : isSelected ? 'badge-warning' : 'badge-success'
+                                }`}
+                              >
+                                {isDisabled ? 'Unavailable' : `${item.maxReturnableQty} Returnable`}
+                              </span>
+                            </div>
+                            <div className="return-item-stats">
+                              <span>Purchased: <strong>{item.purchasedQty}</strong></span>
+                              <span>Returned: <strong>{item.returnedQty}</strong></span>
+                              <span>In Stock: <strong>{item.liveStockQty}</strong></span>
+                              <span>Unit: <strong>{formatCurrency(item.unitPrice)}</strong></span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="form-grid-3">
-                {activeAction !== 'PAYMENT' && (
+                {activeAction === 'PURCHASE' && (
                   <>
                     <div className="form-field">
                       <label>Category *</label>
@@ -501,23 +634,53 @@ const Ledger = ({ isActive, setAlert }) => {
                   </>
                 )}
 
-                <div className="form-field">
-                  <label>
-                    {activeAction === 'PAYMENT'
-                      ? 'Payment Amount (PKR) *'
-                      : activeAction === 'RETURN'
-                        ? 'Return Cost Deducted (PKR) *'
-                        : 'Total Purchase Bill (PKR) *'}
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    placeholder="e.g. 200000"
-                    value={entryForm.totalAmount}
-                    onChange={(e) => setEntryForm({ ...entryForm, totalAmount: e.target.value })}
-                    required
-                  />
-                </div>
+                {activeAction === 'RETURN' && selectedReturnItem && (
+                  <div className="form-field">
+                    <label>
+                      Return Quantity * (Max: <strong>{selectedReturnItem.maxReturnableQty}</strong>)
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max={selectedReturnItem.maxReturnableQty}
+                      value={entryForm.quantity}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        const num = Math.max(1, Math.min(selectedReturnItem.maxReturnableQty, Number(raw) || 1));
+                        const autoTotal =
+                          selectedReturnItem.unitPrice > 0
+                            ? String(Math.round(num * selectedReturnItem.unitPrice))
+                            : entryForm.totalAmount;
+                        setEntryForm({
+                          ...entryForm,
+                          quantity: raw === '' ? '' : num,
+                          totalAmount: autoTotal,
+                        });
+                      }}
+                      required
+                    />
+                  </div>
+                )}
+
+                {(activeAction !== 'RETURN' || selectedReturnItem) && (
+                  <div className="form-field">
+                    <label>
+                      {activeAction === 'PAYMENT'
+                        ? 'Payment Amount (PKR) *'
+                        : activeAction === 'RETURN'
+                          ? 'Return Cost Deducted (PKR) *'
+                          : 'Total Purchase Bill (PKR) *'}
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      placeholder="e.g. 200000"
+                      value={entryForm.totalAmount}
+                      onChange={(e) => setEntryForm({ ...entryForm, totalAmount: e.target.value })}
+                      required
+                    />
+                  </div>
+                )}
 
                 {activeAction === 'PURCHASE' && (
                   <div className="form-field">
@@ -554,24 +717,28 @@ const Ledger = ({ isActive, setAlert }) => {
                   </div>
                 )}
 
-                <div className="form-field">
-                  <label>Date</label>
-                  <input
-                    type="date"
-                    value={entryForm.occurredAt}
-                    onChange={(e) => setEntryForm({ ...entryForm, occurredAt: e.target.value })}
-                  />
-                </div>
+                {(activeAction !== 'RETURN' || selectedReturnItem) && (
+                  <>
+                    <div className="form-field">
+                      <label>Date</label>
+                      <input
+                        type="date"
+                        value={entryForm.occurredAt}
+                        onChange={(e) => setEntryForm({ ...entryForm, occurredAt: e.target.value })}
+                      />
+                    </div>
 
-                <div className="form-field">
-                  <label>Note (Optional)</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 20 tablets batch #1"
-                    value={entryForm.note}
-                    onChange={(e) => setEntryForm({ ...entryForm, note: e.target.value })}
-                  />
-                </div>
+                    <div className="form-field">
+                      <label>Note (Optional)</label>
+                      <input
+                        type="text"
+                        placeholder="e.g. 20 tablets batch #1"
+                        value={entryForm.note}
+                        onChange={(e) => setEntryForm({ ...entryForm, note: e.target.value })}
+                      />
+                    </div>
+                  </>
+                )}
               </div>
 
               <div className="card-form-actions">
@@ -582,7 +749,11 @@ const Ledger = ({ isActive, setAlert }) => {
                 >
                   Cancel
                 </button>
-                <button type="submit" className="btn-primary" disabled={submittingEntry}>
+                <button
+                  type="submit"
+                  className="btn-primary"
+                  disabled={submittingEntry || (activeAction === 'RETURN' && !selectedReturnItem)}
+                >
                   {submittingEntry ? 'Saving...' : 'Save & Sync'}
                 </button>
               </div>

@@ -121,6 +121,25 @@ exports.createPurchase = async (req, res, next) => {
       });
     }
 
+    // Guard against accidental double-submit creating duplicate Purchase records within 10 seconds
+    const tenSecondsAgo = new Date(Date.now() - 10 * 1000);
+    const cleanCustomerName = customerName ? customerName.trim() : '';
+    const existingRecentPurchase = await Purchase.findOne({
+      modelName: cleanModelName,
+      condition: condition === 'Used' ? 'Used' : 'New',
+      customerName: cleanCustomerName,
+      price: purchasePrice,
+      quantity: purchaseQty,
+      createdAt: { $gte: tenSecondsAgo },
+    });
+    if (existingRecentPurchase) {
+      return res.status(200).json({
+        success: true,
+        data: existingRecentPurchase,
+        message: 'Purchase already recorded.',
+      });
+    }
+
     // Create Purchase Record
     const purchase = await Purchase.create({
       category,
