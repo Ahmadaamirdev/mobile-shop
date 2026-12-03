@@ -3830,6 +3830,16 @@ samp {
   margin-bottom: 16px;
 }
 
+.dashboard-kpi-grid.four-col {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 1120px) {
+  .dashboard-kpi-grid.four-col {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .dashboard-kpi-card {
   text-align: left;
   background: #ffffff;
@@ -4088,7 +4098,8 @@ samp {
     font-size: 12px;
   }
 
-  .dashboard-kpi-grid {
+  .dashboard-kpi-grid,
+  .dashboard-kpi-grid.four-col {
     grid-template-columns: 1fr;
     gap: 10px;
   }
@@ -4970,6 +4981,46 @@ samp {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+
+/* Sales Top Profit Summary Strip */
+.sales-profit-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  margin-top: 12px;
+  border-radius: 10px;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+}
+
+.sales-profit-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sales-profit-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #065f46;
+}
+
+.sales-profit-sub {
+  font-size: 11.5px;
+  color: #047857;
+}
+
+.sales-profit-value {
+  font-size: 18px;
+  font-weight: 800;
+  color: #059669;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .account-otp-row {

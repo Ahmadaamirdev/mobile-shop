@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { getSales, createSale, deleteSale, getInventory } from '../services/api';
-import { Trash2, Search, Plus, Tag, Eye, Smartphone, User, Phone } from 'lucide-react';
+import { Trash2, Search, Plus, Tag, Eye, Smartphone, User, Phone, TrendingUp } from 'lucide-react';
 import SmartDropdown from './SmartDropdown';
 import DetailModal from './DetailModal';
 import DateRangeFilter from './DateRangeFilter';
@@ -289,6 +289,30 @@ const Sales = ({ isActive, onSaleSuccess, setAlert }) => {
       return sortOrder === 'oldest' ? timeA - timeB : timeB - timeA;
     });
 
+  const filteredProfit = filteredSales.reduce((sum, s) => {
+    const hasItemFilter = selectedCategory !== 'All' || selectedCondition !== 'All';
+    if (hasItemFilter && Array.isArray(s.items) && s.items.length > 0) {
+      const matchingItemsTotal = s.items.reduce((itemSum, d) => {
+        const catOk =
+          selectedCategory === 'All' || d.category?.toLowerCase() === selectedCategory.toLowerCase();
+        const condOk =
+          selectedCondition === 'All' ||
+          (d.condition || 'New').toLowerCase() === selectedCondition.toLowerCase();
+        if (!catOk || !condOk) return itemSum;
+        return itemSum + (Number(d.price) || 0) * Math.max(1, Number(d.quantity) || 1);
+      }, 0);
+      return sum + matchingItemsTotal;
+    }
+    return sum + (Number(s.price) || 0);
+  }, 0);
+
+  const activeFilterParts = [
+    selectedCategory !== 'All' ? selectedCategory : null,
+    selectedCondition !== 'All' ? selectedCondition : null,
+    startDate || endDate ? `${startDate || '...'} → ${endDate || '...'}` : null,
+    search.trim() ? `"${search.trim()}"` : null,
+  ].filter(Boolean);
+
   return (
     <div>
       {/* 1. Header Card */}
@@ -313,6 +337,27 @@ const Sales = ({ isActive, onSaleSuccess, setAlert }) => {
             </button>
           </div>
         </div>
+
+        {/* Dynamic Profit Summary Strip (updates with active filters) */}
+        {!showAddForm && (
+          <div className="sales-profit-strip">
+            <div className="sales-profit-left">
+              <span className="kpi-icon-pill kpi-emerald">
+                <TrendingUp size={15} />
+              </span>
+              <div>
+                <div className="sales-profit-label">Total Profit (Sales Revenue)</div>
+                <div className="sales-profit-sub">
+                  Based on {filteredSales.length} {filteredSales.length === 1 ? 'sale' : 'sales'}
+                  {activeFilterParts.length > 0 ? ` • Filtered: ${activeFilterParts.join(' • ')}` : ''}
+                </div>
+              </div>
+            </div>
+            <div className="sales-profit-value">
+              PKR {filteredProfit.toLocaleString()}
+            </div>
+          </div>
+        )}
 
         {/* Toolbar: Category Filters, Condition Subfilter, Search & Date Controls (Hidden when form is open) */}
         {!showAddForm && (

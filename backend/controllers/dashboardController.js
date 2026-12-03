@@ -198,6 +198,10 @@ exports.getDashboardStats = async (req, res, next) => {
           byCategory: mapByCategory(saleByCat),
           recent: recentSales,
         },
+        profit: {
+          totalAmount: sSummary.totalAmount,
+          count: sSummary.count,
+        },
         inventory: {
           totalModels: iSummary.totalModels,
           inStockModels: iSummary.inStockModels,

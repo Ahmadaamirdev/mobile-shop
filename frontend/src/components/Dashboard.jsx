@@ -9,6 +9,7 @@ import {
   ArrowRight,
   FileText,
   BookOpen,
+  TrendingUp,
 } from 'lucide-react';
 import DateRangeFilter from './DateRangeFilter';
 
@@ -166,8 +167,8 @@ const Dashboard = ({ isActive, onNavigate, setAlert }) => {
         </div>
       </div>
 
-      {/* 3 Primary KPI Cards */}
-      <div className="dashboard-kpi-grid">
+      {/* 4 Primary KPI Cards */}
+      <div className="dashboard-kpi-grid four-col">
         {/* Total Purchases */}
         <button
           type="button"
@@ -216,6 +217,25 @@ const Dashboard = ({ isActive, onNavigate, setAlert }) => {
           </div>
           <div className="kpi-value">
             {loading && !stats ? '—' : `PKR ${Number(inventory.totalValue || 0).toLocaleString()}`}
+          </div>
+        </button>
+
+        {/* Total Profit (Sales Revenue) */}
+        <button
+          type="button"
+          className="dashboard-kpi-card"
+          onClick={() => onNavigate && onNavigate('sales')}
+        >
+          <div className="kpi-card-top">
+            <span className="kpi-label">Total Profit</span>
+            <span className="kpi-icon-pill kpi-emerald">
+              <TrendingUp size={16} />
+            </span>
+          </div>
+          <div className="kpi-value" style={{ color: '#059669' }}>
+            {loading && !stats
+              ? '—'
+              : `PKR ${Number(stats?.profit?.totalAmount ?? sales.totalAmount ?? 0).toLocaleString()}`}
           </div>
         </button>
       </div>
