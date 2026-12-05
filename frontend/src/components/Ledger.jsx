@@ -76,7 +76,7 @@ const Ledger = ({ isActive, setAlert }) => {
   const [entryForm, setEntryForm] = useState({
     category: 'Tablet',
     condition: 'New',
-    status: 'PTA',
+    status: '',
     companyName: '',
     modelName: '',
     quantity: 1,
@@ -216,7 +216,7 @@ const Ledger = ({ isActive, setAlert }) => {
       ...prev,
       category: item.category || 'Tablet',
       condition: item.condition || 'New',
-      status: item.status || 'PTA',
+      status: item.status || '',
       companyName: item.companyName || '',
       modelName: item.modelName || '',
       quantity: 1,
@@ -233,7 +233,7 @@ const Ledger = ({ isActive, setAlert }) => {
         setEntryForm({
           category: firstAvailable.category || 'Tablet',
           condition: firstAvailable.condition || 'New',
-          status: firstAvailable.status || 'PTA',
+          status: firstAvailable.status || '',
           companyName: firstAvailable.companyName || '',
           modelName: firstAvailable.modelName || '',
           quantity: 1,
@@ -248,7 +248,7 @@ const Ledger = ({ isActive, setAlert }) => {
         setEntryForm({
           category: 'Tablet',
           condition: 'New',
-          status: 'PTA',
+          status: '',
           companyName: '',
           modelName: '',
           quantity: 1,
@@ -266,7 +266,7 @@ const Ledger = ({ isActive, setAlert }) => {
     setEntryForm({
       category: 'Tablet',
       condition: 'New',
-      status: 'PTA',
+      status: '',
       companyName: '',
       modelName: '',
       quantity: 1,
@@ -321,16 +321,14 @@ const Ledger = ({ isActive, setAlert }) => {
       };
 
       if (activeAction !== 'PAYMENT') {
-        if (!entryForm.modelName.trim() && entryForm.category !== 'Accessory') {
-          setAlert({ type: 'error', message: 'Model / Item name is required.' });
-          setSubmittingEntry(false);
-          return;
-        }
         payload.category = entryForm.category;
         payload.condition = entryForm.condition;
         payload.status = entryForm.status;
         payload.companyName = entryForm.companyName;
-        payload.modelName = entryForm.modelName.trim() || 'Accessory';
+        payload.modelName =
+          entryForm.modelName.trim() ||
+          entryForm.companyName.trim() ||
+          (entryForm.category === 'Accessory' ? 'Accessory' : 'Device');
         payload.quantity = Math.max(1, Number(entryForm.quantity) || 1);
       }
 
@@ -571,11 +569,9 @@ const Ledger = ({ isActive, setAlert }) => {
                       <select
                         value={entryForm.category}
                         onChange={(e) => {
-                          const nextCat = e.target.value;
                           setEntryForm({
                             ...entryForm,
-                            category: nextCat,
-                            status: nextCat === 'Accessory' ? '' : (entryForm.status || 'PTA'),
+                            category: e.target.value,
                           });
                         }}
                       >
@@ -597,14 +593,12 @@ const Ledger = ({ isActive, setAlert }) => {
                     </div>
 
                     <div className="form-field">
-                      <label>Status {entryForm.category !== 'Accessory' ? '*' : '(Optional)'}</label>
+                      <label>Status (Optional)</label>
                       <select
                         value={entryForm.status}
                         onChange={(e) => setEntryForm({ ...entryForm, status: e.target.value })}
                       >
-                        {entryForm.category === 'Accessory' && (
-                          <option value="">None / N/A (Optional)</option>
-                        )}
+                        <option value="">None (Optional)</option>
                         <option value="PTA">PTA</option>
                         <option value="JV">JV</option>
                         <option value="Non-PTA">Non-PTA</option>
@@ -623,13 +617,12 @@ const Ledger = ({ isActive, setAlert }) => {
                     </div>
 
                     <div className="form-field">
-                      <label>Model Name {entryForm.category !== 'Accessory' ? '*' : '(Optional)'}</label>
+                      <label>Model Name (Optional)</label>
                       <input
                         type="text"
-                        placeholder="e.g. iPad Air / Galaxy Tab"
+                        placeholder="e.g. iPad Air / Galaxy Tab (Optional)"
                         value={entryForm.modelName}
                         onChange={(e) => setEntryForm({ ...entryForm, modelName: e.target.value })}
-                        required={entryForm.category !== 'Accessory'}
                       />
                     </div>
 
@@ -807,6 +800,9 @@ const Ledger = ({ isActive, setAlert }) => {
                       entry.entryType === 'PAYMENT' || entry.entryType === 'RETURN'
                         ? entry.totalAmount
                         : entry.paidAmount || 0;
+                    const rowPending = isBill
+                      ? Math.max(0, (Number(entry.totalAmount) || 0) - (Number(entry.paidAmount) || 0))
+                      : Number(entry.balanceAfter) || 0;
                     return (
                       <tr key={entry._id}>
                         <td>
@@ -840,8 +836,11 @@ const Ledger = ({ isActive, setAlert }) => {
                           </span>
                         </td>
                         <td style={{ textAlign: 'right' }}>
-                          <span className="cell-price" style={{ color: '#b45309' }}>
-                            {formatCurrency(entry.balanceAfter)}
+                          <span
+                            className="cell-price"
+                            style={{ color: rowPending > 0 ? '#b45309' : '#059669' }}
+                          >
+                            {formatCurrency(rowPending)}
                           </span>
                         </td>
                         <td style={{ textAlign: 'center' }}>
@@ -875,6 +874,9 @@ const Ledger = ({ isActive, setAlert }) => {
                   entry.entryType === 'PAYMENT' || entry.entryType === 'RETURN'
                     ? entry.totalAmount
                     : entry.paidAmount || 0;
+                const rowPending = isBill
+                  ? Math.max(0, (Number(entry.totalAmount) || 0) - (Number(entry.paidAmount) || 0))
+                  : Number(entry.balanceAfter) || 0;
 
                 return (
                   <div key={entry._id} className="mobile-card">
@@ -913,8 +915,11 @@ const Ledger = ({ isActive, setAlert }) => {
                       )}
                       <div className="mobile-meta-cell">
                         <div className="mobile-meta-label">Pending Balance</div>
-                        <div className="mobile-meta-val" style={{ fontWeight: 700, color: '#b45309' }}>
-                          {formatCurrency(entry.balanceAfter)}
+                        <div
+                          className="mobile-meta-val"
+                          style={{ fontWeight: 700, color: rowPending > 0 ? '#b45309' : '#059669' }}
+                        >
+                          {formatCurrency(rowPending)}
                         </div>
                       </div>
                       {entry.note && (
@@ -1177,9 +1182,9 @@ const Ledger = ({ isActive, setAlert }) => {
                             className="btn-details-toggle"
                             onClick={() => fetchStatement(s._id, false)}
                             title="View supplier details & statement"
+                            aria-label="View supplier details"
                           >
                             <Eye size={13} />
-                            <span>Details</span>
                           </button>
                           <button
                             type="button"

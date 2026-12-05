@@ -61,13 +61,15 @@ const autoInvalidateMiddleware = (req, res, next) => {
       if (res.statusCode >= 200 && res.statusCode < 300) {
         const url = req.originalUrl || req.url;
         if (url.includes('/purchases')) {
-          invalidateCache(['/purchases', '/inventory', '/dashboard', '/records', '/ledger']);
+          invalidateCache(['/purchases', '/inventory', '/dashboard', '/records', '/ledger', '/suppliers']);
+        } else if (url.includes('/suppliers')) {
+          invalidateCache(['/suppliers', '/purchases', '/ledger', '/dashboard']);
         } else if (url.includes('/ledger')) {
-          invalidateCache(['/ledger', '/purchases', '/inventory', '/dashboard', '/records']);
+          invalidateCache(['/ledger', '/purchases', '/inventory', '/dashboard', '/records', '/suppliers']);
         } else if (url.includes('/sales')) {
-          invalidateCache(['/sales', '/inventory', '/invoices', '/dashboard', '/records']);
+          invalidateCache(['/sales', '/inventory', '/invoices', '/dashboard', '/records', '/ledger']);
         } else if (url.includes('/inventory')) {
-          invalidateCache(['/inventory', '/sales', '/purchases', '/dashboard', '/records']);
+          invalidateCache(['/inventory', '/sales', '/purchases', '/dashboard', '/records', '/ledger']);
         } else if (url.includes('/invoices')) {
           invalidateCache(['/invoices', '/sales', '/dashboard', '/records']);
         } else {

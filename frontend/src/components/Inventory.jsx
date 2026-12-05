@@ -73,7 +73,7 @@ const Inventory = ({ isActive, setAlert }) => {
     setEditForm({
       category: item.category || 'Mobile',
       condition: item.condition || 'New',
-      status: item.status !== undefined ? item.status : (item.category === 'Accessory' ? '' : 'PTA'),
+      status: item.status || '',
       companyName: item.companyName || '',
       modelName: item.modelName || '',
       quantity: item.quantity !== undefined ? item.quantity : 0,
@@ -332,7 +332,7 @@ const Inventory = ({ isActive, setAlert }) => {
                       {/* Status (PTA / JV / Non-PTA / CPID) */}
                       <td style={{ textAlign: 'center' }}>
                         <span className="cell-badge badge-gray" style={{ minWidth: '64px', justifyContent: 'center' }}>
-                          {item.status || (item.category === 'Accessory' ? '—' : 'PTA')}
+                          {item.status || '—'}
                         </span>
                       </td>
 
@@ -419,7 +419,7 @@ const Inventory = ({ isActive, setAlert }) => {
                         {item.condition || 'New'}
                       </span>
                       <span className="cell-badge badge-gray" style={{ minWidth: '54px', justifyContent: 'center' }}>
-                        {item.status || (item.category === 'Accessory' ? '—' : 'PTA')}
+                        {item.status || '—'}
                       </span>
                     </div>
                   </div>
@@ -509,7 +509,7 @@ const Inventory = ({ isActive, setAlert }) => {
             <div className="expanded-info-row">
               <span className="expanded-info-label">Status:</span>
               <span className="expanded-info-val">
-                {detailItem.status || (detailItem.category === 'Accessory' ? '—' : 'PTA')}
+                {detailItem.status || '—'}
               </span>
             </div>
           </div>
@@ -595,14 +595,12 @@ const Inventory = ({ isActive, setAlert }) => {
                 </div>
 
                 <div className="form-field">
-                  <label>Status {editForm.category === 'Accessory' ? '(Optional)' : ''}</label>
+                  <label>Status (Optional)</label>
                   <select
                     value={editForm.status}
                     onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
                   >
-                    {editForm.category === 'Accessory' && (
-                      <option value="">None / N/A (Optional)</option>
-                    )}
+                    <option value="">None (Optional)</option>
                     <option value="PTA">PTA</option>
                     <option value="JV">JV</option>
                     <option value="Non-PTA">Non-PTA</option>

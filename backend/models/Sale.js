@@ -21,7 +21,7 @@ const saleItemSchema = new mongoose.Schema(
     status: {
       type: String,
       enum: ['PTA', 'JV', 'Non-PTA', 'CPID', ''],
-      default: function () { return this.category === 'Accessory' ? '' : 'PTA'; },
+      default: '',
     },
     modelName: {
       type: String,
@@ -76,7 +76,7 @@ const saleSchema = new mongoose.Schema(
     status: {
       type: String,
       enum: ['PTA', 'JV', 'Non-PTA', 'CPID', ''],
-      default: function () { return this.category === 'Accessory' ? '' : 'PTA'; },
+      default: '',
     },
     modelName: {
       type: String,

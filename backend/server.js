@@ -73,12 +73,12 @@ app.get(['/api', '/'], (req, res, next) => {
 });
 
 // Ensure database pool is active before auth & API routes (serverless compatibility)
-app.use(['/api/auth', '/auth', '/api', '/purchases', '/inventory', '/sales', '/invoices', '/dashboard', '/records', '/ledger'], ensureDBConnected);
+app.use(['/api/auth', '/auth', '/api', '/purchases', '/inventory', '/sales', '/invoices', '/dashboard', '/records', '/ledger', '/suppliers'], ensureDBConnected);
 
 // Public Auth Routes
 app.use(['/api/auth', '/auth'], require('./routes/authRoutes'));
 
-// Middleware: Require valid session token for all inventory/sales/purchases/invoice/dashboard/records/ledger routes
+// Middleware: Require valid session token for all inventory/sales/purchases/invoice/dashboard/records/ledger/suppliers routes
 app.use(['/api/purchases', '/purchases'], requireAuth);
 app.use(['/api/inventory', '/inventory'], requireAuth);
 app.use(['/api/sales', '/sales'], requireAuth);
@@ -86,6 +86,7 @@ app.use(['/api/invoices', '/invoices'], requireAuth);
 app.use(['/api/dashboard', '/dashboard'], requireAuth);
 app.use(['/api/records', '/records'], requireAuth);
 app.use(['/api/ledger', '/ledger'], requireAuth);
+app.use(['/api/suppliers', '/suppliers'], requireAuth);
 
 // Middleware: Fast in-memory caching for GETs & instant invalidation on mutations
 app.use('/api', autoInvalidateMiddleware);
@@ -99,6 +100,7 @@ app.use(['/api/invoices', '/invoices'], require('./routes/invoiceRoutes'));
 app.use(['/api/dashboard', '/dashboard'], require('./routes/dashboardRoutes'));
 app.use(['/api/records', '/records'], require('./routes/recordRoutes'));
 app.use(['/api/ledger', '/ledger'], require('./routes/ledgerRoutes'));
+app.use(['/api/suppliers', '/suppliers'], require('./routes/supplierRoutes'));
 
 // Global Error Handler
 app.use(errorHandler);

@@ -5,6 +5,7 @@ const LedgerEntry = require('../models/LedgerEntry');
 const { uploadCompressedImage } = require('../config/cloudinary');
 const { logStockMovement } = require('./recordController');
 const { recomputePartyLedger } = require('./ledgerController');
+const { upsertSupplierFromPurchase } = require('./supplierController');
 const { escapeRegex, parsePositiveIntQty, parseNonNegativePrice, normalizeStatus } = require('../utils/validators');
 
 // @desc    Upload & compress single ID card image to Cloudinary
@@ -33,7 +34,7 @@ exports.createPurchase = async (req, res, next) => {
     const {
       category = 'Mobile',
       condition = 'New',
-      status = 'PTA',
+      status = '',
       companyName,
       modelName,
       quantity = 1,
@@ -47,6 +48,7 @@ exports.createPurchase = async (req, res, next) => {
       idCardFront = '',
       idCardBack = '',
       price,
+      supplierId = '',
       paymentType = 'cash',
       ledgerPartyId = '',
       paidAmount = 0,
@@ -54,13 +56,6 @@ exports.createPurchase = async (req, res, next) => {
     } = req.body;
 
     const isAccessory = category === 'Accessory';
-
-    if (!isAccessory && (!modelName || !modelName.trim())) {
-      return res.status(400).json({
-        success: false,
-        message: 'Model name is required.',
-      });
-    }
 
     // Validate 11-digit Phone Number (optional for Accessory)
     const cleanedPhone = customerPhone ? customerPhone.replace(/\D/g, '') : '';
@@ -94,18 +89,33 @@ exports.createPurchase = async (req, res, next) => {
       });
     }
 
-    // Upload and compress ID Card Front and Back to Cloudinary if provided
+    // Upload and compress ID Card Front and Back to Cloudinary if provided (supports existing URLs from autofilled Supplier)
     let frontUrl = '';
     let backUrl = '';
 
     if (idCardFront && idCardFront.trim()) {
-      frontUrl = await uploadCompressedImage(idCardFront, 'unity_mobile/id_cards/front');
+      const trimmedFront = idCardFront.trim();
+      frontUrl =
+        trimmedFront.startsWith('http://') || trimmedFront.startsWith('https://')
+          ? trimmedFront
+          : await uploadCompressedImage(trimmedFront, 'unity_mobile/id_cards/front');
     }
     if (idCardBack && idCardBack.trim()) {
-      backUrl = await uploadCompressedImage(idCardBack, 'unity_mobile/id_cards/back');
+      const trimmedBack = idCardBack.trim();
+      backUrl =
+        trimmedBack.startsWith('http://') || trimmedBack.startsWith('https://')
+          ? trimmedBack
+          : await uploadCompressedImage(trimmedBack, 'unity_mobile/id_cards/back');
     }
 
-    const cleanModelName = modelName && modelName.trim() ? modelName.trim() : (isAccessory ? 'Accessory' : '');
+    const cleanModelName =
+      modelName && modelName.trim()
+        ? modelName.trim()
+        : companyName && companyName.trim()
+          ? companyName.trim()
+          : isAccessory
+            ? 'Accessory'
+            : 'Device';
     const purchaseQty = parsePositiveIntQty(quantity, { allowEmpty: true, defaultVal: 1 });
     if (purchaseQty === null) {
       return res.status(400).json({
@@ -142,6 +152,17 @@ exports.createPurchase = async (req, res, next) => {
 
     const normalizedStatus = normalizeStatus(status, category);
 
+    // Auto-save new supplier or enrich existing supplier in Suppliers directory
+    const syncedSupplier = await upsertSupplierFromPurchase({
+      supplierId,
+      name: cleanCustomerName,
+      phone: cleanedPhone,
+      idCard: cleanedIdCard,
+      address: customerAddress ? customerAddress.trim() : '',
+      idCardFront: frontUrl,
+      idCardBack: backUrl,
+    });
+
     // Create Purchase Record
     const purchase = await Purchase.create({
       category,
@@ -149,6 +170,7 @@ exports.createPurchase = async (req, res, next) => {
       status: normalizedStatus,
       companyName: companyName ? companyName.trim() : '',
       modelName: cleanModelName,
+      supplierId: syncedSupplier ? syncedSupplier._id : null,
       quantity: purchaseQty,
       imei1: imei1 ? imei1.trim() : undefined,
       imei2: imei2 ? imei2.trim() : undefined,
@@ -226,16 +248,20 @@ exports.createPurchase = async (req, res, next) => {
       note: 'Purchased & added to inventory',
     });
 
-    // Two-way Ledger sync when recorded on Credit / Partial Payment
-    if (paymentType === 'ledger') {
-      const parsedPaid = parseNonNegativePrice(paidAmount, { allowEmpty: true, defaultVal: 0 }) || 0;
+    // Auto-sync every supplier Purchase (Cash or Ledger/Credit) into Ledger
+    const partyName = (customerName && customerName.trim()) || (syncedSupplier?.name || '') || '';
+    if (partyName && partyName.toLowerCase() !== 'manual inventory entry') {
+      const isLedgerCredit = paymentType === 'ledger';
+      const parsedPaid = isLedgerCredit
+        ? (parseNonNegativePrice(paidAmount, { allowEmpty: true, defaultVal: 0 }) || 0)
+        : purchasePrice;
       const safePaid = Math.min(parsedPaid, purchasePrice);
+
       let party = null;
-      if (ledgerPartyId) {
+      if (isLedgerCredit && ledgerPartyId) {
         party = await LedgerParty.findById(ledgerPartyId);
       }
-      const partyName = (customerName && customerName.trim()) || (companyName && companyName.trim()) || '';
-      if (!party && partyName) {
+      if (!party) {
         party = await LedgerParty.findOne({
           name: { $regex: new RegExp(`^${escapeRegex(partyName)}$`, 'i') },
           partyType: 'Supplier',
@@ -266,7 +292,7 @@ exports.createPurchase = async (req, res, next) => {
           paymentMethod: paymentMethod || 'Cash',
           purchaseId: purchase._id,
           inventoryId: inventoryItem._id,
-          note: 'Recorded from Purchases',
+          note: isLedgerCredit ? 'Recorded from Purchases (Credit)' : 'Cash purchase recorded from Purchases',
           occurredAt: purchase.createdAt || new Date(),
         });
         await recomputePartyLedger(party._id);

@@ -8,7 +8,7 @@ import DateRangeFilter from './DateRangeFilter';
 const emptySaleDevice = {
   category: 'Mobile',
   condition: 'New',
-  status: 'PTA',
+  status: '',
   modelName: '',
   imei1: '',
   imei2: '',
@@ -89,11 +89,7 @@ const Sales = ({ isActive, onSaleSuccess, setAlert }) => {
   const handleDeviceChange = (index, field, value) => {
     setFormData((prev) => {
       const updated = [...prev.items];
-      const nextItem = { ...updated[index], [field]: value };
-      if (field === 'category') {
-        nextItem.status = value === 'Accessory' ? '' : (nextItem.status || 'PTA');
-      }
-      updated[index] = nextItem;
+      updated[index] = { ...updated[index], [field]: value };
       return { ...prev, items: updated };
     });
   };
@@ -109,7 +105,7 @@ const Sales = ({ isActive, onSaleSuccess, setAlert }) => {
         ...updated[index],
         category: item.category || 'Mobile',
         condition: item.condition || 'New',
-        status: item.status !== undefined ? item.status : (item.category === 'Accessory' ? '' : 'PTA'),
+        status: item.status || '',
         modelName: item.modelName,
         price: item.price || '',
         imei1: item.imeis && item.imeis.length > 0 ? item.imeis[0] : '',
@@ -596,14 +592,12 @@ const Sales = ({ isActive, onSaleSuccess, setAlert }) => {
                     </div>
 
                     <div className="form-field">
-                      <label>Status {dev.category !== 'Accessory' ? '*' : '(Optional)'}</label>
+                      <label>Status (Optional)</label>
                       <select
-                        value={dev.status ?? (dev.category === 'Accessory' ? '' : 'PTA')}
+                        value={dev.status || ''}
                         onChange={(e) => handleDeviceChange(index, 'status', e.target.value)}
                       >
-                        {dev.category === 'Accessory' && (
-                          <option value="">None / N/A (Optional)</option>
-                        )}
+                        <option value="">None (Optional)</option>
                         <option value="PTA">PTA</option>
                         <option value="JV">JV</option>
                         <option value="Non-PTA">Non-PTA</option>
@@ -980,7 +974,7 @@ const Sales = ({ isActive, onSaleSuccess, setAlert }) => {
                     <div className="expanded-info-row">
                       <span className="expanded-info-label">Status:</span>
                       <span className="expanded-info-val">
-                        {(d.status ?? detailItem.status) || ((d.category || detailItem.category) === 'Accessory' ? '—' : 'PTA')}
+                        {d.status || detailItem.status || '—'}
                       </span>
                     </div>
                     <div className="expanded-info-row">

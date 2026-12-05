@@ -3,6 +3,7 @@ const LedgerEntry = require('../models/LedgerEntry');
 const Purchase = require('../models/Purchase');
 const Inventory = require('../models/Inventory');
 const { logStockMovement } = require('./recordController');
+const { upsertSupplierFromPurchase } = require('./supplierController');
 const { escapeRegex, parsePositiveIntQty, parseNonNegativePrice, normalizeStatus } = require('../utils/validators');
 
 // Recompute running balances and supplier summary totals from chronological entries
@@ -151,6 +152,12 @@ exports.createParty = async (req, res, next) => {
       notes: notes ? notes.trim() : '',
     });
 
+    await upsertSupplierFromPurchase({
+      name: party.name,
+      phone: party.phone,
+      address: party.address,
+    });
+
     return res.status(201).json({
       success: true,
       data: party,
@@ -295,7 +302,7 @@ exports.addPartyEntry = async (req, res, next) => {
       entryType,
       category = 'Tablet',
       condition = 'New',
-      status = 'PTA',
+      status = '',
       companyName = '',
       modelName = '',
       quantity = 1,
@@ -350,14 +357,14 @@ exports.addPartyEntry = async (req, res, next) => {
     const validCat = ['Mobile', 'Tablet', 'Accessory'].includes(category) ? category : 'Mobile';
     const validCond = condition === 'Used' ? 'Used' : 'New';
     const validStatus = normalizeStatus(status, validCat);
-    const cleanModelName = modelName && modelName.trim() ? modelName.trim() : (validCat === 'Accessory' ? 'Accessory' : '');
-
-    if (!cleanModelName) {
-      return res.status(400).json({
-        success: false,
-        message: 'Model / Item name is required.',
-      });
-    }
+    const cleanModelName =
+      modelName && modelName.trim()
+        ? modelName.trim()
+        : companyName && companyName.trim()
+          ? companyName.trim()
+          : validCat === 'Accessory'
+            ? 'Accessory'
+            : 'Device';
 
     const qty = parsePositiveIntQty(quantity, { allowEmpty: false });
     if (qty === null) {
@@ -417,6 +424,12 @@ exports.addPartyEntry = async (req, res, next) => {
         });
       }
 
+      const syncedSupplier = await upsertSupplierFromPurchase({
+        name: party.name,
+        phone: party.phone || '',
+        address: party.address || '',
+      });
+
       // Create synced Purchase record
       purchaseDoc = await Purchase.create({
         category: validCat,
@@ -424,6 +437,7 @@ exports.addPartyEntry = async (req, res, next) => {
         status: validStatus,
         companyName: companyName ? companyName.trim() : '',
         modelName: cleanModelName,
+        supplierId: syncedSupplier ? syncedSupplier._id : null,
         quantity: qty,
         customerName: party.name,
         customerPhone: party.phone || '',

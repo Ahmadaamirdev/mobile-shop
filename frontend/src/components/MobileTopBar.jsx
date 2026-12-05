@@ -7,6 +7,7 @@ const MobileTopBar = ({ activeTab, onOpenMenu }) => {
     purchases: 'Purchases',
     sales: 'Sales',
     inventory: 'Stock & Records',
+    suppliers: 'Suppliers',
     ledger: 'Ledger',
     invoices: 'Invoices',
   };

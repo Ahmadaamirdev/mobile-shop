@@ -88,13 +88,34 @@ export const getPurchases = (params, force = false) => cachedGet('/purchases', p
 export const uploadIdCard = (data) => api.post('/purchases/upload-id', data);
 export const createPurchase = async (data) => {
   const res = await api.post('/purchases', data);
-  invalidateApiCache(['purchases', 'inventory', 'dashboard', 'records', 'ledger']);
+  invalidateApiCache(['purchases', 'inventory', 'dashboard', 'records', 'ledger', 'suppliers']);
   notifyDataUpdated();
   return res;
 };
 export const deletePurchase = async (id) => {
   const res = await api.delete(`/purchases/${id}`);
-  invalidateApiCache(['purchases', 'inventory', 'dashboard', 'records', 'ledger']);
+  invalidateApiCache(['purchases', 'inventory', 'dashboard', 'records', 'ledger', 'suppliers']);
+  notifyDataUpdated();
+  return res;
+};
+
+// Suppliers Directory
+export const getSuppliers = (params, force = false) => cachedGet('/suppliers', params, force);
+export const createSupplier = async (data) => {
+  const res = await api.post('/suppliers', data);
+  invalidateApiCache(['suppliers', 'purchases', 'ledger', 'dashboard']);
+  notifyDataUpdated();
+  return res;
+};
+export const updateSupplier = async (id, data) => {
+  const res = await api.put(`/suppliers/${id}`, data);
+  invalidateApiCache(['suppliers', 'purchases', 'ledger', 'dashboard']);
+  notifyDataUpdated();
+  return res;
+};
+export const deleteSupplier = async (id) => {
+  const res = await api.delete(`/suppliers/${id}`);
+  invalidateApiCache(['suppliers', 'purchases', 'ledger', 'dashboard']);
   notifyDataUpdated();
   return res;
 };
@@ -103,13 +124,13 @@ export const deletePurchase = async (id) => {
 export const getSales = (params, force = false) => cachedGet('/sales', params, force);
 export const createSale = async (data) => {
   const res = await api.post('/sales', data);
-  invalidateApiCache(['sales', 'inventory', 'invoices', 'dashboard', 'records']);
+  invalidateApiCache(['sales', 'inventory', 'invoices', 'dashboard', 'records', 'ledger']);
   notifyDataUpdated();
   return res;
 };
 export const deleteSale = async (id) => {
   const res = await api.delete(`/sales/${id}`);
-  invalidateApiCache(['sales', 'inventory', 'invoices', 'dashboard', 'records']);
+  invalidateApiCache(['sales', 'inventory', 'invoices', 'dashboard', 'records', 'ledger']);
   notifyDataUpdated();
   return res;
 };
@@ -162,7 +183,7 @@ export const getLedgerParties = (params, force = false) => cachedGet('/ledger/pa
 export const getLedgerPartyStatement = (id, force = false) => cachedGet(`/ledger/parties/${id}`, {}, force);
 export const createLedgerParty = async (data) => {
   const res = await api.post('/ledger/parties', data);
-  invalidateApiCache(['ledger', 'dashboard']);
+  invalidateApiCache(['ledger', 'dashboard', 'suppliers']);
   notifyDataUpdated();
   return res;
 };
@@ -174,7 +195,7 @@ export const deleteLedgerParty = async (id) => {
 };
 export const addLedgerEntry = async (partyId, data) => {
   const res = await api.post(`/ledger/parties/${partyId}/entries`, data);
-  invalidateApiCache(['ledger', 'purchases', 'sales', 'inventory', 'dashboard', 'records']);
+  invalidateApiCache(['ledger', 'purchases', 'sales', 'inventory', 'dashboard', 'records', 'suppliers']);
   notifyDataUpdated();
   return res;
 };

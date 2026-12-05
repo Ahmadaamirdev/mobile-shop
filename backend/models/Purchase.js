@@ -35,7 +35,7 @@ const purchaseSchema = new mongoose.Schema(
     status: {
       type: String,
       enum: ['PTA', 'JV', 'Non-PTA', 'CPID', ''],
-      default: function () { return this.category === 'Accessory' ? '' : 'PTA'; },
+      default: '',
     },
     companyName: {
       type: String,
@@ -45,9 +45,13 @@ const purchaseSchema = new mongoose.Schema(
     },
     modelName: {
       type: String,
-      required: [function () { return this.category !== 'Accessory'; }, 'Model name is required'],
       trim: true,
       default: '',
+    },
+    supplierId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Supplier',
+      default: null,
     },
     quantity: {
       type: Number,

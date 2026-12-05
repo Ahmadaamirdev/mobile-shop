@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { getPurchases, createPurchase, deletePurchase, getLedgerParties } from '../services/api';
+import { getPurchases, createPurchase, deletePurchase, getLedgerParties, getSuppliers } from '../services/api';
 import {
   Trash2,
   Search,
@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import DetailModal from './DetailModal';
 import DateRangeFilter from './DateRangeFilter';
+import SmartDropdown from './SmartDropdown';
 
 /**
  * Client-side Canvas Image Compression
@@ -283,6 +284,7 @@ const IdCardCaptureSlot = ({ title, side, image, onSave, onReject, setAlert, onV
 const Purchases = ({ isActive, onPurchaseSuccess, setAlert }) => {
   const [purchases, setPurchases] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
+  const [supplierDirectory, setSupplierDirectory] = useState([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [sortOrder, setSortOrder] = useState('newest');
@@ -301,7 +303,7 @@ const Purchases = ({ isActive, onPurchaseSuccess, setAlert }) => {
   const [formData, setFormData] = useState({
     category: 'Mobile',
     condition: 'New',
-    status: 'PTA',
+    status: '',
     companyName: '',
     modelName: '',
     quantity: 1,
@@ -315,6 +317,7 @@ const Purchases = ({ isActive, onPurchaseSuccess, setAlert }) => {
     idCardFront: '',
     idCardBack: '',
     price: '',
+    supplierId: '',
     paymentType: 'cash',
     ledgerPartyId: '',
     paidAmount: '',
@@ -326,15 +329,19 @@ const Purchases = ({ isActive, onPurchaseSuccess, setAlert }) => {
   const fetchPurchases = async (force = false) => {
     setLoading(true);
     try {
-      const [res, supRes] = await Promise.all([
+      const [res, supRes, dirRes] = await Promise.all([
         getPurchases({ sort: sortOrder }, force),
         getLedgerParties({}, force).catch(() => null),
+        getSuppliers({}, force).catch(() => null),
       ]);
       if (res.data && res.data.data) {
         setPurchases(res.data.data);
       }
       if (supRes?.data?.data) {
         setSuppliers(supRes.data.data);
+      }
+      if (dirRes?.data?.data) {
+        setSupplierDirectory(dirRes.data.data);
       }
     } catch (err) {
       setAlert({
@@ -363,7 +370,6 @@ const Purchases = ({ isActive, onPurchaseSuccess, setAlert }) => {
 
     if (!isAccessory) {
       if (!formData.companyName.trim()) errors.companyName = 'Company name is required';
-      if (!formData.modelName.trim()) errors.modelName = 'Model name is required';
       if (!formData.customerName.trim()) errors.customerName = 'Customer name is required';
       if (!/^\d{11}$/.test(formData.customerPhone.trim())) {
         errors.customerPhone = 'Phone number must contain exactly 11 digits';
@@ -426,7 +432,7 @@ const Purchases = ({ isActive, onPurchaseSuccess, setAlert }) => {
       setFormData({
         category: 'Mobile',
         condition: 'New',
-        status: 'PTA',
+        status: '',
         companyName: '',
         modelName: '',
         quantity: 1,
@@ -440,6 +446,7 @@ const Purchases = ({ isActive, onPurchaseSuccess, setAlert }) => {
         idCardFront: '',
         idCardBack: '',
         price: '',
+        supplierId: '',
         paymentType: 'cash',
         ledgerPartyId: '',
         paidAmount: '',
@@ -644,7 +651,6 @@ const Purchases = ({ isActive, onPurchaseSuccess, setAlert }) => {
                     setFormData({
                       ...formData,
                       category: nextCat,
-                      status: nextCat === 'Accessory' ? '' : (formData.status || 'PTA'),
                     });
                   }}
                 >
@@ -666,14 +672,12 @@ const Purchases = ({ isActive, onPurchaseSuccess, setAlert }) => {
               </div>
 
               <div className="form-field">
-                <label>Status {formData.category !== 'Accessory' ? '*' : '(Optional)'}</label>
+                <label>Status (Optional)</label>
                 <select
                   value={formData.status}
                   onChange={(e) => setFormData({ ...formData, status: e.target.value })}
                 >
-                  {formData.category === 'Accessory' && (
-                    <option value="">None / N/A (Optional)</option>
-                  )}
+                  <option value="">None (Optional)</option>
                   <option value="PTA">PTA</option>
                   <option value="JV">JV</option>
                   <option value="Non-PTA">Non-PTA</option>
@@ -693,10 +697,10 @@ const Purchases = ({ isActive, onPurchaseSuccess, setAlert }) => {
               </div>
 
               <div className="form-field">
-                <label>Model Name {formData.category !== 'Accessory' ? '*' : '(Optional)'}</label>
+                <label>Model Name (Optional)</label>
                 <input
                   type="text"
-                  placeholder="e.g. Galaxy S22"
+                  placeholder="e.g. Galaxy S22 (Optional)"
                   value={formData.modelName}
                   onChange={(e) => setFormData({ ...formData, modelName: e.target.value })}
                 />
@@ -737,13 +741,82 @@ const Purchases = ({ isActive, onPurchaseSuccess, setAlert }) => {
                 />
               </div>
 
+              {/* Existing Supplier Search & Autofill */}
+              <div style={{ gridColumn: '1 / -1', background: '#f8fafc', padding: '10px 12px', borderRadius: '9px', border: '1px solid var(--border-card)' }}>
+                <SmartDropdown
+                  compact
+                  label="Select Existing Supplier (Optional — or enter new supplier below)"
+                  placeholder="New Supplier — or search existing supplier by name, phone, ID..."
+                  searchPlaceholder="Search supplier name, phone, ID..."
+                  value={formData.supplierId}
+                  manualOption={{
+                    label: 'New Supplier (Enter details manually)',
+                    description: 'Supplier details entered below will be saved automatically',
+                  }}
+                  emptyText="No saved suppliers found."
+                  options={supplierDirectory.map((sup) => ({
+                    value: sup._id,
+                    label: sup.name,
+                    searchText: `${sup.name} ${sup.phone || ''} ${sup.idCard || ''} ${sup.address || ''}`,
+                    sup,
+                  }))}
+                  onChange={(supId) => {
+                    if (!supId) {
+                      setFormData((prev) => ({ ...prev, supplierId: '' }));
+                      return;
+                    }
+                    const sup = supplierDirectory.find((s) => s._id === supId);
+                    if (!sup) return;
+                    const matchingLedger = suppliers.find(
+                      (lp) => lp.name?.trim().toLowerCase() === sup.name?.trim().toLowerCase()
+                    );
+                    setFormData((prev) => ({
+                      ...prev,
+                      supplierId: sup._id,
+                      customerName: sup.name || '',
+                      customerPhone: sup.phone || '',
+                      customerIdCard: sup.idCard || '',
+                      customerAddress: sup.address || '',
+                      idCardFront: sup.idCardFront || prev.idCardFront,
+                      idCardBack: sup.idCardBack || prev.idCardBack,
+                      ledgerPartyId: matchingLedger ? matchingLedger._id : prev.ledgerPartyId,
+                    }));
+                    setFormErrors((prev) => ({
+                      ...prev,
+                      customerName: '',
+                      customerPhone: '',
+                      customerIdCard: '',
+                    }));
+                  }}
+                  renderOption={(opt) => (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', width: '100%' }}>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 700, fontSize: '13px', color: 'var(--text-main)' }}>{opt.sup.name}</div>
+                        <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
+                          {[opt.sup.phone, opt.sup.idCard, opt.sup.address].filter(Boolean).join(' • ') || 'Saved Supplier'}
+                        </div>
+                      </div>
+                      <span className="cell-badge badge-gray" style={{ flexShrink: 0 }}>
+                        {opt.sup.purchaseCount || 0} {opt.sup.purchaseCount === 1 ? 'buy' : 'buys'}
+                      </span>
+                    </div>
+                  )}
+                />
+              </div>
+
               <div className="form-field">
-                <label>Customer Name {formData.category !== 'Accessory' ? '*' : '(Optional)'}</label>
+                <label>Supplier / Customer Name {formData.category !== 'Accessory' ? '*' : '(Optional)'}</label>
                 <input
                   type="text"
                   placeholder="e.g. Muhammad Ahmad"
                   value={formData.customerName}
-                  onChange={(e) => setFormData({ ...formData, customerName: e.target.value })}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      customerName: e.target.value,
+                      supplierId: '',
+                    }))
+                  }
                 />
                 {formErrors.customerName && <span className="form-field-error">{formErrors.customerName}</span>}
               </div>
@@ -882,10 +955,10 @@ const Purchases = ({ isActive, onPurchaseSuccess, setAlert }) => {
                 </>
               )}
 
-              {/* ID Card Pictures (Front & Back) with Camera & Upload Options */}
+              {/* ID Card Pictures (Front & Back - Optional) with Camera & Upload Options */}
               <div className="id-card-section">
                 <div className="id-card-header">
-                  <span className="id-card-title">Customer ID Card Pictures (Front &amp; Back)</span>
+                  <span className="id-card-title">ID Card Pictures (Front &amp; Back — Optional)</span>
                   <span className="id-card-subtitle">
                     Take photo using camera or upload from device. Auto-compressed for minimal storage &amp; synced with Cloudinary.
                   </span>
@@ -1126,7 +1199,7 @@ const Purchases = ({ isActive, onPurchaseSuccess, setAlert }) => {
               <div className="expanded-info-row">
                 <span className="expanded-info-label">Status:</span>
                 <span className="expanded-info-val">
-                  {detailItem.status || (detailItem.category === 'Accessory' ? '—' : 'PTA')}
+                  {detailItem.status || '—'}
                 </span>
               </div>
               <div className="expanded-info-row">

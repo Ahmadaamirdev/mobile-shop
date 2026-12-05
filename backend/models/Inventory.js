@@ -16,7 +16,7 @@ const inventorySchema = new mongoose.Schema(
     status: {
       type: String,
       enum: ['PTA', 'JV', 'Non-PTA', 'CPID', ''],
-      default: function () { return this.category === 'Accessory' ? '' : 'PTA'; },
+      default: '',
     },
     companyName: {
       type: String,

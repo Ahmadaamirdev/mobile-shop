@@ -1,5 +1,5 @@
 import React from 'react';
-import { LayoutDashboard, ShoppingBag, Tag, Package, FileText, BookOpen, X, LogOut, ShieldCheck } from 'lucide-react';
+import { LayoutDashboard, ShoppingBag, Tag, Package, FileText, BookOpen, Users, X, LogOut, ShieldCheck } from 'lucide-react';
 
 const Sidebar = ({ activeTab, setActiveTab, isOpen, setIsOpen, onLogout, onOpenAccount, currentUser }) => {
   const navItems = [
@@ -7,6 +7,7 @@ const Sidebar = ({ activeTab, setActiveTab, isOpen, setIsOpen, onLogout, onOpenA
     { id: 'purchases', label: 'Purchases', icon: ShoppingBag },
     { id: 'sales', label: 'Sales', icon: Tag },
     { id: 'inventory', label: 'Stock & Records', icon: Package },
+    { id: 'suppliers', label: 'Suppliers', icon: Users },
     { id: 'ledger', label: 'Ledger', icon: BookOpen },
     { id: 'invoices', label: 'Invoices', icon: FileText },
   ];

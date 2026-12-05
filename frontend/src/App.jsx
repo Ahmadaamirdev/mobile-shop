@@ -6,6 +6,7 @@ import Dashboard from './components/Dashboard';
 import Purchases from './components/Purchases';
 import Sales from './components/Sales';
 import Inventory from './components/Inventory';
+import Suppliers from './components/Suppliers';
 import Ledger from './components/Ledger';
 import Invoice from './components/Invoice';
 import Login from './components/Login';
@@ -203,6 +204,10 @@ function App() {
 
             <div style={{ display: activeTab === 'inventory' ? 'block' : 'none' }}>
               <Inventory isActive={activeTab === 'inventory'} setAlert={setAlert} />
+            </div>
+
+            <div style={{ display: activeTab === 'suppliers' ? 'block' : 'none' }}>
+              <Suppliers isActive={activeTab === 'suppliers'} setAlert={setAlert} />
             </div>
 
             <div style={{ display: activeTab === 'ledger' ? 'block' : 'none' }}>
